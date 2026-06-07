@@ -1,0 +1,102 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+}
+
+model Client {
+  id        String      @id @default(cuid())
+  name      String
+  slug      String      @unique
+  isActive  Boolean     @default(true)
+  createdAt DateTime    @default(now())
+  accounts  AdAccount[]
+}
+
+model Connection {
+  id             String     @id @default(cuid())
+  platform       Platform
+  externalUserId String
+  accessToken    String
+  refreshToken   String?
+  expiresAt      DateTime?
+  status         ConnStatus @default(ACTIVE)
+  lastCheckedAt  DateTime?
+  createdAt      DateTime   @default(now())
+  accounts       AdAccount[]
+
+  @@unique([platform, externalUserId])
+}
+
+model AdAccount {
+  id           String        @id @default(cuid())
+  platform     Platform
+  externalId   String
+  name         String
+  currency     String
+  clientId     String?
+  client       Client?       @relation(fields: [clientId], references: [id])
+  connectionId String
+  connection   Connection    @relation(fields: [connectionId], references: [id])
+  metrics      MetricDaily[]
+
+  @@unique([platform, externalId])
+  @@index([clientId])
+}
+
+model MetricDaily {
+  id          String    @id @default(cuid())
+  accountId   String
+  account     AdAccount @relation(fields: [accountId], references: [id])
+  date        DateTime  @db.Date
+  spend       Decimal   @db.Decimal(14, 2)
+  currency    String
+  impressions Int
+  clicks      Int
+  results     Int
+  revenue     Decimal?  @db.Decimal(14, 2)
+  reach       Int?
+  frequency   Decimal?  @db.Decimal(8, 4)
+  syncedAt    DateTime  @default(now())
+
+  @@unique([accountId, date])
+  @@index([accountId, date])
+  @@index([date])
+}
+
+model SyncRun {
+  id          String     @id @default(cuid())
+  startedAt   DateTime   @default(now())
+  finishedAt  DateTime?
+  status      SyncStatus
+  detailsJson Json?
+}
+
+enum Platform {
+  META
+  TIKTOK
+  GOOGLE
+}
+
+enum ConnStatus {
+  ACTIVE
+  EXPIRING
+  EXPIRED
+  ERROR
+}
+
+enum SyncStatus {
+  RUNNING
+  SUCCESS
+  PARTIAL
+  FAILED
+}
